@@ -4,15 +4,9 @@ import type { ChatMessage } from "./types";
 export const CHAT_GREETING: ChatMessage = {
   id: "greeting",
   role: "model",
-  text: "Olá! Sou o assistente do AltoTech Manager. Como posso ajudar?",
+  text:
+    "Olá! Sou o assistente do AltoTech Manager. Lembro das nossas conversas anteriores e sei a hora certa do Brasil. Como posso ajudar?",
 };
-
-/**
- * How many earlier messages travel with each question. The Lambda keeps no
- * memory of its own, so this is the conversation's whole context — and every
- * message sent is a token paid for.
- */
-export const CHAT_HISTORY_LIMIT = 20;
 
 /**
  * Gives up on a reply that never ends. A Lambda that crashes mid-answer sends

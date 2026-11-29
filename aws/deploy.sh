@@ -7,12 +7,11 @@
 #   Lambda           $NAME-profile               (aws/lambda/profile)
 #   HTTP API         $NAME-api   → GET/PUT /profile, Cognito JWT authorizer
 #   Cognito          user pool + Google IdP + hosted domain + public app client
-#   Lambda + WS API  $NAME-chatbot / chatBot     (aws/lambda/chatbot, optional)
+#   (chat de IA e domínios api./chat.: aws/deploy-agent.sh)
 #
 # Usage:  AWS_PROFILE=learner-lab ./aws/deploy.sh
 # Reads optional secrets from aws/.secrets.env (gitignored):
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   → Google federation in Cognito
-#   GEMINI_API_KEY                           → chatbot Lambda
 # Prints the VITE_* values for .env.local / Amplify at the end and writes them
 # to aws/.outputs.env.
 set -euo pipefail
@@ -28,9 +27,7 @@ SITE_DOMAIN="$NAME.$GROUP.web.ufersa.dev.br"
 BUCKET="$NAME-profile-2026.2"
 TABLE="$NAME-message-2026.2"
 PROFILE_FN="$NAME-profile"
-CHAT_FN="$NAME-chatbot"
 HTTP_API_NAME="$NAME-api"
-WS_API_NAME="chatBot"
 POOL_NAME="$NAME-users"
 CLIENT_NAME="AltoTechManager"
 
@@ -201,51 +198,13 @@ fi
 allow_apigw "$PROFILE_FN" "$API_ID" "apigw-profile"
 API_URL="https://$API_ID.execute-api.$REGION.amazonaws.com"
 
-# --- Chatbot (optional) ---------------------------------------------------
-CHAT_URL=""
-if [[ -n "${GEMINI_API_KEY:-}" ]]; then
-  log "Lambda $CHAT_FN + WebSocket API $WS_API_NAME"
-  CHAT_ENV=$(printf '{"Variables":{"GEMINI_API_KEY":"%s","COGNITO_USER_POOL_ID":"%s","COGNITO_CLIENT_ID":"%s"}}' \
-    "$GEMINI_API_KEY" "$POOL_ID" "$CLIENT_ID")
-  upsert_lambda "$CHAT_FN" aws/lambda/chatbot 60 "$CHAT_ENV"
-  CHAT_ARN=$(aws lambda get-function --function-name "$CHAT_FN" --query Configuration.FunctionArn --output text)
-
-  WS_ID=$(aws apigatewayv2 get-apis --query "Items[?Name=='$WS_API_NAME'].ApiId | [0]" --output text)
-  if [[ "$WS_ID" == "None" || -z "$WS_ID" ]]; then
-    WS_ID=$(aws apigatewayv2 create-api --name "$WS_API_NAME" --protocol-type WEBSOCKET \
-      --route-selection-expression '$request.body.action' --query ApiId --output text)
-  fi
-  WS_INT=$(aws apigatewayv2 get-integrations --api-id "$WS_ID" \
-    --query "Items[0].IntegrationId" --output text)
-  if [[ "$WS_INT" == "None" || -z "$WS_INT" ]]; then
-    WS_INT=$(aws apigatewayv2 create-integration --api-id "$WS_ID" --integration-type AWS_PROXY \
-      --integration-uri "arn:aws:apigateway:$REGION:lambda:path/2015-03-31/functions/$CHAT_ARN/invocations" \
-      --query IntegrationId --output text)
-  fi
-  for ROUTE in '$connect' '$disconnect' '$default' 'sendMessage'; do
-    if [[ "$(aws apigatewayv2 get-routes --api-id "$WS_ID" --query "Items[?RouteKey=='$ROUTE'].RouteId | [0]" --output text)" == "None" ]]; then
-      aws apigatewayv2 create-route --api-id "$WS_ID" --route-key "$ROUTE" \
-        --target "integrations/$WS_INT" >/dev/null
-    fi
-  done
-  if ! aws apigatewayv2 get-stage --api-id "$WS_ID" --stage-name dev >/dev/null 2>&1; then
-    aws apigatewayv2 create-stage --api-id "$WS_ID" --stage-name dev --auto-deploy >/dev/null
-  else
-    aws apigatewayv2 create-deployment --api-id "$WS_ID" --stage-name dev >/dev/null
-  fi
-  allow_apigw "$CHAT_FN" "$WS_ID" "apigw-chatbot"
-  CHAT_URL="wss://$WS_ID.execute-api.$REGION.amazonaws.com/dev"
-else
-  echo "   (GEMINI_API_KEY not set — skipping the chatbot)"
-fi
-
 # --- Outputs --------------------------------------------------------------
 cat > aws/.outputs.env <<EOF
 VITE_DATA_SOURCE=mock
 VITE_AUTH_SOURCE=cognito
 VITE_AWS_REGION=$REGION
-VITE_API_URL=$API_URL
-VITE_CHAT_WS_URL=$CHAT_URL
+VITE_API_URL=https://api.$SITE_DOMAIN
+VITE_CHAT_WS_URL=wss://chat.$SITE_DOMAIN
 VITE_COGNITO_USER_POOL_ID=$POOL_ID
 VITE_COGNITO_CLIENT_ID=$CLIENT_ID
 VITE_COGNITO_DOMAIN=$COGNITO_DOMAIN

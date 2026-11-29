@@ -10,7 +10,6 @@ import { generateId } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
 import {
   CHAT_GREETING,
-  CHAT_HISTORY_LIMIT,
   CHAT_REPLY_TIMEOUT_MS,
 } from "./constants";
 import type {
@@ -169,18 +168,12 @@ const useChatWidget = () => {
     const text = draft.trim();
     if (!text || replying) return;
 
-    // The greeting is ours, not the model's: sending it back would put words
-    // in Gemini's mouth.
-    const history = messages
-      .filter((message) => message.id !== CHAT_GREETING.id && message.text)
-      .slice(-CHAT_HISTORY_LIMIT)
-      .map(({ role, text: body }) => ({ role, text: body }));
+    // Only the new question travels: the agent keeps its own memory of the
+    // conversation on the server (one Strands session per Cognito user), so
+    // it still remembers after a reload or a new sign-in.
     // No `action`: the route selection finds no match and API Gateway hands the
     // message to `$default`, the route the Lambda answers questions on.
-    const payload = JSON.stringify({
-      message: text,
-      history,
-    });
+    const payload = JSON.stringify({ message: text });
 
     setMessages((current) => [
       ...current,

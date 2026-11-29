@@ -123,8 +123,8 @@ else
   echo "   (GOOGLE_CLIENT_ID/SECRET not set — skipping Google federation)"
 fi
 
-CALLBACKS=("https://$SITE_DOMAIN/login/callback" "http://localhost:5173/login/callback")
-LOGOUTS=("https://$SITE_DOMAIN/login" "http://localhost:5173/login")
+CALLBACKS=("https://$SITE_DOMAIN/login/callback" "https://www.$SITE_DOMAIN/login/callback" "http://localhost:5173/login/callback")
+LOGOUTS=("https://$SITE_DOMAIN/login" "https://www.$SITE_DOMAIN/login" "http://localhost:5173/login")
 if [[ -n "${AMPLIFY_DEFAULT_DOMAIN:-}" ]]; then
   CALLBACKS+=("https://$AMPLIFY_DEFAULT_DOMAIN/login/callback")
   LOGOUTS+=("https://$AMPLIFY_DEFAULT_DOMAIN/login")

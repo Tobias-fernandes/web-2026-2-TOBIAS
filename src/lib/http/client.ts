@@ -35,7 +35,8 @@ export async function request<T>(
     );
   }
 
-  const token = useAuthStore.getState().session?.accessToken ?? null;
+  const session = useAuthStore.getState().session;
+  const token = session?.idToken ?? session?.accessToken ?? null;
 
   const response = await fetch(buildUrl(path, query), {
     ...init,

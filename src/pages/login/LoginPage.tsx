@@ -53,6 +53,18 @@ const LoginPage: React.FC = () => {
         ) : (
           <CredentialsForm redirectTo={redirectTo} onChallenge={setChallenge} />
         )}
+
+        {!challenge && (
+          <p className="mt-8 text-center text-sm text-tinta-suave">
+            Sua empresa júnior ainda não está no sistema?{" "}
+            <Link
+              to={ROUTES.signUp}
+              className="font-semibold text-violeta no-underline"
+            >
+              Cadastre sua EJ
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

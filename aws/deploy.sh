@@ -200,7 +200,7 @@ API_URL="https://$API_ID.execute-api.$REGION.amazonaws.com"
 
 # --- Outputs --------------------------------------------------------------
 cat > aws/.outputs.env <<EOF
-VITE_DATA_SOURCE=mock
+VITE_DATA_SOURCE=aws
 VITE_AUTH_SOURCE=cognito
 VITE_AWS_REGION=$REGION
 VITE_API_URL=https://api.$SITE_DOMAIN

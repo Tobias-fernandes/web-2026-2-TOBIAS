@@ -104,7 +104,9 @@ export function useSignUpPage() {
         // The API path: the account exists but has to confirm its e-mail before
         // Cognito will sign it in, so the president arrives through the front
         // door like everyone else.
-        toast.info("Cadastro enviado. Confirme seu e-mail para poder entrar.");
+        toast.success(
+          "EJ cadastrada! Entre com o e-mail e a senha da presidência, ou com Google usando o mesmo e-mail.",
+        );
         navigate(ROUTES.login, { replace: true });
         return;
       }

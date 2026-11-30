@@ -160,7 +160,7 @@ async function exchangeCode(search: string) {
 
   // Resolved before caching: an account with no cargo is refused without
   // leaving tokens behind for `restore` to find.
-  const session = toDomainSession(cognitoSession);
+  const session = await toDomainSession(cognitoSession);
 
   const username = cognitoSession.getAccessToken().decodePayload()[
     "username"

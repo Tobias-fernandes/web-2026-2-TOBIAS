@@ -44,5 +44,11 @@ export interface Session {
   user: User;
   /** Sent as the Authorization bearer token on every API call. */
   accessToken: string;
+  /**
+   * Cognito id token — what the data API (api.<site>) authorizes with: unlike
+   * the access token it carries the e-mail the server resolves the enterprise
+   * from. Absent on demo sessions.
+   */
+  idToken?: string;
   expiresAt: number;
 }

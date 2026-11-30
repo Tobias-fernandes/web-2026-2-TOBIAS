@@ -16,3 +16,4 @@ fazer-depois.md
 aws/.secrets.env
 aws/.outputs.env
 .claude-out/
+.claude/launch.json

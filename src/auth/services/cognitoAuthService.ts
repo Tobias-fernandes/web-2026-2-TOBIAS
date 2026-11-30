@@ -4,7 +4,7 @@ import {
   CognitoUserPool,
   type CognitoUserSession,
 } from "amazon-cognito-identity-js";
-import { env } from "@/config/env";
+import { env, isUsingMockData } from "@/config/env";
 import type { Session, User } from "@/domain/types";
 import { listEnterprises } from "@/services/mock/enterprises";
 import {
@@ -130,30 +130,66 @@ function findMemberByEmail(
   return null;
 }
 
+interface ServerProfile {
+  enterpriseId: string;
+  profile: AuthenticatedMember;
+}
+
+/**
+ * Who the signed-in person is in their enterprise, asked of the data API.
+ *
+ * The server finds the enterprise from the e-mail in the id token and the
+ * position from that enterprise's own records — the same lookup the demo does
+ * locally, but over data every member of the EJ shares.
+ */
+async function fetchServerProfile(idToken: string): Promise<ServerProfile> {
+  let response: Response;
+  try {
+    response = await fetch(`${env.apiUrl.replace(/\/$/, "")}/me`, {
+      headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+    });
+  } catch {
+    throw new AuthError("Não foi possível falar com o servidor. Verifique sua conexão.");
+  }
+  const body = (await response.json().catch(() => null)) as
+    | (ServerProfile & { message?: string })
+    | null;
+  if (!response.ok || !body?.profile) {
+    throw new AuthError(body?.message ?? "Não foi possível carregar seu perfil.");
+  }
+  return body;
+}
+
 /** Turns a live Cognito session into the domain `Session`, resolving cargo along the way. */
-export function toDomainSession(cognitoSession: CognitoUserSession): Session {
+export async function toDomainSession(
+  cognitoSession: CognitoUserSession,
+): Promise<Session> {
   const claims = cognitoSession.getIdToken().decodePayload();
   const claimedEnterpriseId = claims["custom:ejId"] as string | undefined;
   const email = claims["email"] as string | undefined;
   const sub = claims["sub"] as string | undefined;
   const isFederated = Array.isArray(claims["identities"]);
 
-  if (!email || !sub || (!claimedEnterpriseId && !isFederated)) {
+  if (!email || !sub || (isUsingMockData && !claimedEnterpriseId && !isFederated)) {
     throw new AuthError(
       "Sua conta não está associada a nenhuma empresa júnior. Fale com o suporte.",
     );
   }
 
-  const match = claimedEnterpriseId
+  const idToken = cognitoSession.getIdToken().getJwtToken();
+  const match = !isUsingMockData
+    ? await fetchServerProfile(idToken)
+    : claimedEnterpriseId
     ? {
         enterpriseId: claimedEnterpriseId,
         profile: resolveSessionProfileByEmail(claimedEnterpriseId, email),
       }
-    : (findMemberByEmail(email) ??
-      (isFederated ? resolveDemoGuestProfile() : null));
-  const isGuest = Boolean(
-    match && !claimedEnterpriseId && !findMemberByEmail(email),
-  );
+      : (findMemberByEmail(email) ??
+        (isFederated ? resolveDemoGuestProfile() : null));
+  // Only the demo lends a position to a Google account nobody admitted.
+  const isGuest =
+    isUsingMockData &&
+    Boolean(match && !claimedEnterpriseId && !findMemberByEmail(email));
   const enterpriseId = match?.enterpriseId;
   const profile = match?.profile;
   if (!enterpriseId || !profile) {
@@ -180,6 +216,7 @@ export function toDomainSession(cognitoSession: CognitoUserSession): Session {
   return {
     user,
     accessToken: cognitoSession.getAccessToken().getJwtToken(),
+    idToken,
     expiresAt: cognitoSession.getAccessToken().getExpiration() * 1000,
   };
 }
@@ -203,11 +240,7 @@ function toSessionPromise(
 ): Promise<Session> {
   return new Promise((resolve, reject) => {
     invoke((session) => {
-      try {
-        resolve(toDomainSession(session));
-      } catch (cause) {
-        reject(cause);
-      }
+      toDomainSession(session).then(resolve, reject);
     }, reject);
   });
 }
@@ -283,15 +316,11 @@ export const cognitoAuthService: AuthService = {
             resolve(null);
             return;
           }
-          try {
-            resolve(toDomainSession(session));
-          } catch {
-            // The session is valid but the account has nowhere to resolve a
-            // cargo — the same situation `signIn` refuses outright. On restore
-            // there is no form to show an error on, so the reader is simply
-            // signed out and finds out why the next time they try to sign in.
-            resolve(null);
-          }
+          // A valid session whose account has nowhere to resolve a cargo —
+          // the same situation `signIn` refuses outright. On restore there is
+          // no form to show an error on, so the reader is simply signed out
+          // and finds out why the next time they try to sign in.
+          toDomainSession(session).then(resolve, () => resolve(null));
         },
       );
     });

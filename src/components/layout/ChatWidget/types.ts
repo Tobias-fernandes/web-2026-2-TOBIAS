@@ -17,6 +17,8 @@ export type ChatStatus = "idle" | "connecting" | "open" | "closed";
 export type ChatServerEvent =
   | { type: "start" }
   | { type: "chunk"; message: string }
+  /** What the agent is doing before the first word — e.g. querying NTP.br. */
+  | { type: "status"; message: string }
   | { type: "end" }
   | { type: "error"; message: string };
 
@@ -27,6 +29,8 @@ export interface ChatWidgetState {
   messages: ChatMessage[];
   /** `true` from the moment a question is sent until the reply ends. */
   replying: boolean;
+  /** The server's latest progress note while no text has arrived yet. */
+  progress: string | null;
   status: ChatStatus;
   error: string | null;
   draft: string;

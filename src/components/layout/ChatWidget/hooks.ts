@@ -56,6 +56,7 @@ const useChatWidget = () => {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([CHAT_GREETING]);
   const [replying, setReplying] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [status, setStatus] = useState<ChatStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -74,6 +75,7 @@ const useChatWidget = () => {
     const replyId = replyIdRef.current;
     replyIdRef.current = null;
     setReplying(false);
+    setProgress(null);
 
     if (failure) {
       setError(failure);
@@ -104,9 +106,14 @@ const useChatWidget = () => {
   const handleEvent = (event: ChatServerEvent) => {
     switch (event.type) {
       case "start":
-        appendToReply("");
+        // No empty bubble: the typing indicator holds the place until the
+        // first words arrive and the bubble is created around them.
+        break;
+      case "status":
+        setProgress(event.message);
         break;
       case "chunk":
+        setProgress(null);
         appendToReply(event.message);
         break;
       case "end":
@@ -182,6 +189,7 @@ const useChatWidget = () => {
     setDraft("");
     setError(null);
     setReplying(true);
+    setProgress(null);
     timeoutRef.current = window.setTimeout(
       () => finishReply("O assistente demorou demais para responder."),
       CHAT_REPLY_TIMEOUT_MS,
@@ -237,6 +245,7 @@ const useChatWidget = () => {
     close,
     messages,
     replying,
+    progress,
     status,
     error,
     draft,

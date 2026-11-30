@@ -2,9 +2,13 @@ import { cn } from "@/lib/utils";
 import { ChatIcon, CloseIcon, SendIcon } from "@/components/ui/icons";
 import { CHAT_MAX_LENGTH } from "./constants";
 import { useChatWidget } from "./hooks";
+import { TypingIndicator } from "./TypingIndicator";
 import type { ChatMessage } from "./types";
 
-const MessageBubble: React.FC<{ message: ChatMessage }> = ({ message }) => {
+const MessageBubble: React.FC<{ message: ChatMessage; streaming?: boolean }> = ({
+  message,
+  streaming,
+}) => {
   const mine = message.role === "user";
   return (
     <p
@@ -16,6 +20,12 @@ const MessageBubble: React.FC<{ message: ChatMessage }> = ({ message }) => {
       )}
     >
       {message.text}
+      {streaming && (
+        <span
+          aria-hidden
+          className="cursor-piscando ml-0.5 inline-block h-[1em] w-0.5 translate-y-0.5 rounded-sm bg-violeta"
+        />
+      )}
     </p>
   );
 };
@@ -34,6 +44,7 @@ const ChatWidget: React.FC = () => {
     close,
     messages,
     replying,
+    progress,
     error,
     draft,
     setDraft,
@@ -77,17 +88,18 @@ const ChatWidget: React.FC = () => {
             aria-live="polite"
             className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4"
           >
-            {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+            {messages.map((message, index) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                streaming={
+                  replying &&
+                  message.role === "model" &&
+                  index === messages.length - 1
+                }
+              />
             ))}
-            {waitingFirstChunk && (
-              <p
-                role="status"
-                className="self-start text-sm text-tinta-suave"
-              >
-                Digitando…
-              </p>
-            )}
+            {waitingFirstChunk && <TypingIndicator progress={progress} />}
             {error && (
               <p role="alert" className="self-start text-sm text-vermelho">
                 {error}
@@ -128,6 +140,7 @@ const ChatWidget: React.FC = () => {
       <button
         type="button"
         onClick={toggle}
+        data-tour="chat"
         aria-label={open ? "Fechar assistente" : "Abrir assistente"}
         aria-expanded={open}
         className="fixed right-4 bottom-4 z-40 flex size-12 items-center justify-center rounded-full bg-violeta-forte text-white shadow-lg transition-colors hover:bg-violeta-escuro sm:right-6 sm:bottom-6"

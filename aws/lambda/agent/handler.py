@@ -70,14 +70,28 @@ def _sender(request_context: dict):
     return send
 
 
+# What the widget shows while a tool runs, before any text exists.
+TOOL_PROGRESS = {
+    "hora_certa_brasil": "Consultando o relógio oficial do NTP.br…",
+}
+
+
 async def _answer(user_id: str, message: str, send) -> None:
+    send({"type": "status", "message": "Lembrando da nossa conversa…"})
     memory = S3SessionManager(
         session_id=user_id, bucket=MEMORY_BUCKET, prefix="agent-memory"
     )
     agent = build_agent(
         session_manager=memory, system_prompt=SITE_PROMPT, callback_handler=None
     )
+    send({"type": "status", "message": "Pensando…"})
+    announced: set[str] = set()
     async for event in agent.stream_async(message):
+        tool = event.get("current_tool_use") or {}
+        name = tool.get("name") if isinstance(tool, dict) else None
+        if name and name not in announced:
+            announced.add(name)
+            send({"type": "status", "message": TOOL_PROGRESS.get(name, "Consultando uma ferramenta…")})
         text = event.get("data")
         if isinstance(text, str) and text:
             send({"type": "chunk", "message": text})

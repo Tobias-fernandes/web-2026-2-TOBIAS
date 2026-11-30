@@ -5,6 +5,7 @@ import { MenuIcon } from "@/components/ui/icons";
 import { env } from "@/config/env";
 import { Brand } from "@/components/layout/Brand";
 import { ChatWidget } from "@/components/layout/ChatWidget";
+import { GuidedTour } from "@/components/layout/GuidedTour";
 import { SidebarContent } from "./SidebarContent";
 import { useAppLayout } from "./hooks";
 
@@ -63,6 +64,8 @@ const AppLayout: React.FC = () => {
 
       {/* Optional: without the WebSocket URL there is no assistant to talk to. */}
       {env.chatUrl && <ChatWidget />}
+
+      <GuidedTour />
     </div>
   );
 };

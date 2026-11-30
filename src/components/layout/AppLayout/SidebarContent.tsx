@@ -4,6 +4,7 @@ import { ROUTES } from "@/config/routes";
 import { describePosition } from "@/domain/constants";
 import { cn } from "@/lib/utils";
 import { Avatar, Button, ThemeToggle } from "@/components/ui";
+import { useTourStore } from "@/components/layout/GuidedTour";
 import { useSidebarContent } from "./hooks";
 import type { SidebarContentProps } from "./types";
 
@@ -53,6 +54,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ onNavigate }) => {
                   <NavLink
                     to={item.to}
                     end={item.end}
+                    data-tour={item.to}
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
@@ -106,6 +108,18 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ onNavigate }) => {
         </div>
 
         <ThemeToggle className="mb-2" />
+
+        <button
+          type="button"
+          data-tour="guia"
+          onClick={() => {
+            onNavigate?.();
+            useTourStore.getState().start();
+          }}
+          className="mb-2 w-full rounded-md px-3 py-1.5 text-left text-sm font-medium text-tinta-suave hover:bg-papel hover:text-tinta"
+        >
+          Guia do sistema
+        </button>
 
         <Button
           variant="danger"

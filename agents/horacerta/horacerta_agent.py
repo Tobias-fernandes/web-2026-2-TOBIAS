@@ -108,13 +108,14 @@ def build_model() -> GeminiModel:
 def build_agent(
     session_manager: SessionManager | None = None,
     system_prompt: str = SYSTEM_PROMPT,
+    extra_tools: list | None = None,
     **kwargs,
 ) -> Agent:
     """O mesmo agente para a CLI e para a Lambda do chat; só a memória muda."""
     return Agent(
         model=build_model(),
         system_prompt=system_prompt,
-        tools=[hora_certa_brasil],
+        tools=[hora_certa_brasil, *(extra_tools or [])],
         session_manager=session_manager,
         **kwargs,
     )

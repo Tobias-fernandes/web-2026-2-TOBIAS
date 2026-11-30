@@ -56,7 +56,7 @@ build_agent_zip() {
   # boto3/botocore já vêm no runtime do Lambda.
   rm -rf "$BUILD"/pkg/{boto3,botocore,s3transfer}
   find "$BUILD/pkg" -name __pycache__ -prune -exec rm -rf {} +
-  cp aws/lambda/agent/handler.py agents/horacerta/horacerta_agent.py "$BUILD/pkg/"
+  cp aws/lambda/agent/handler.py aws/lambda/agent/data_tools.py agents/horacerta/horacerta_agent.py "$BUILD/pkg/"
   (cd "$BUILD/pkg" && zip -qr ../agent.zip .)
 }
 log "Pacote do agente"
@@ -91,7 +91,7 @@ upsert_lambda "$AUTH_FN" nodejs22.x index.handler "$BUILD/authorizer.zip" 10 256
   "{\"Variables\":{\"COGNITO_USER_POOL_ID\":\"$POOL_ID\",\"COGNITO_CLIENT_ID\":\"$CLIENT_ID\"}}"
 log "Lambda $AGENT_FN"
 upsert_lambda "$AGENT_FN" python3.13 handler.handler "$BUILD/agent.zip" 60 1024 \
-  "{\"Variables\":{\"GEMINI_API_KEY\":\"$GEMINI_API_KEY\",\"MEMORY_BUCKET\":\"$MEMORY_BUCKET\",\"GEMINI_MODEL\":\"${GEMINI_MODEL:-gemini-3.5-flash-lite}\"}}"
+  "{\"Variables\":{\"GEMINI_API_KEY\":\"$GEMINI_API_KEY\",\"MEMORY_BUCKET\":\"$MEMORY_BUCKET\",\"GEMINI_MODEL\":\"${GEMINI_MODEL:-gemini-3.5-flash-lite}\",\"DATA_FUNCTION\":\"$NAME-data-api\",\"COGNITO_USER_POOL_ID\":\"$POOL_ID\"}}"
 AUTH_ARN=$(aws lambda get-function --function-name "$AUTH_FN" --query Configuration.FunctionArn --output text)
 AGENT_ARN=$(aws lambda get-function --function-name "$AGENT_FN" --query Configuration.FunctionArn --output text)
 lambda_uri() { echo "arn:aws:apigateway:$REGION:lambda:path/2015-03-31/functions/$1/invocations"; }

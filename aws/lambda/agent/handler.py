@@ -29,6 +29,7 @@ import os
 import boto3
 from strands.session.s3_session_manager import S3SessionManager
 
+from data_tools import DataClient, email_for, make_data_tools
 from horacerta_agent import SYSTEM_PROMPT, build_agent
 
 log = logging.getLogger()
@@ -44,8 +45,16 @@ SITE_PROMPT = (
 
 Você também é o assistente do AltoTech Manager, um sistema de gestão para
 empresas juniores (metas, funil comercial, projetos, horas, fluxo de caixa e
-relatórios). Se não souber algo sobre os dados do usuário, diga que não tem
-acesso a eles. Para listas, use linhas começando com "- "."""
+relatórios), e está conectado aos dados da EJ de quem conversa com você.
+
+- Para qualquer pergunta sobre os números, metas, projetos, clientes, funil,
+  membros, financeiro ou carga da equipe, use as ferramentas — nunca invente
+  números. Os valores já vêm formatados em reais.
+- Se uma ferramenta responder sem_permissao, explique que aquela informação é
+  restrita ao cargo da pessoa.
+- Você só lê os dados: para cadastrar ou alterar algo, oriente a pessoa sobre a
+  tela do sistema onde fazer isso.
+- Para listas, use linhas começando com "- "."""
 )
 
 
@@ -73,16 +82,40 @@ def _sender(request_context: dict):
 # What the widget shows while a tool runs, before any text exists.
 TOOL_PROGRESS = {
     "hora_certa_brasil": "Consultando o relógio oficial do NTP.br…",
+    "resumo_da_gestao": "Consultando os números da gestão…",
+    "listar_projetos": "Consultando os projetos…",
+    "funil_comercial": "Consultando o funil comercial…",
+    "listar_clientes": "Consultando os clientes…",
+    "listar_membros": "Consultando os membros…",
+    "fluxo_de_caixa": "Consultando o financeiro…",
+    "carga_da_equipe": "Consultando a carga da equipe…",
 }
 
 
-async def _answer(user_id: str, message: str, send) -> None:
+def _data_tools(username: str) -> list:
+    """Liga o agente aos dados da EJ; sem EJ (ou sem e-mail), segue só com a hora."""
+    try:
+        email = email_for(username)
+        if not email:
+            return []
+        client = DataClient(email)
+        client.me()  # confirma que a pessoa pertence a uma EJ
+        return make_data_tools(client)
+    except Exception as err:  # noqa: BLE001
+        log.info("agent without data tools: %s", err)
+        return []
+
+
+async def _answer(user_id: str, username: str, message: str, send) -> None:
     send({"type": "status", "message": "Lembrando da nossa conversa…"})
     memory = S3SessionManager(
         session_id=user_id, bucket=MEMORY_BUCKET, prefix="agent-memory"
     )
     agent = build_agent(
-        session_manager=memory, system_prompt=SITE_PROMPT, callback_handler=None
+        session_manager=memory,
+        system_prompt=SITE_PROMPT,
+        extra_tools=_data_tools(username),
+        callback_handler=None,
     )
     send({"type": "status", "message": "Pensando…"})
     announced: set[str] = set()
@@ -125,7 +158,7 @@ def handler(event, context):
 
     send({"type": "start"})
     try:
-        asyncio.run(_answer(user_id, message, send))
+        asyncio.run(_answer(user_id, authorizer.get("username", ""), message, send))
         send({"type": "end"})
     except Exception:  # noqa: BLE001 — qualquer falha vira uma mensagem ao usuário
         log.exception("agent failure", extra={"user": user_id})
